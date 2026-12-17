@@ -41,5 +41,7 @@ export function createServer({ news = createNews(), quote = stock, live = create
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createServer().listen(Number(process.env.PORT) || 3691, '127.0.0.1');
+  const dir = process.env.STATE_DIRECTORY;
+  const live = createLive({ file: dir ? dir + '/live.json' : null }).start();
+  createServer({ live }).listen(Number(process.env.PORT) || 3691, '127.0.0.1');
 }

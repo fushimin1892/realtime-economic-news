@@ -7,7 +7,7 @@ Financial Times、CNBC、NHK、Bloomberg、Investing.com、FXStreet などの投
 - 画面と表示処理: `index.html`、`css/`、`js/`
 - 配信元の定義: `scripts/sources.json`
 - ニュースと株価の API: `server/`(配置は `deploy/oracle/`)
-- 同じ API で、ON AIR(onair-news-tv)の YouTube の局が今の生中継を探す `/api/live?channel=UC…` も配る(`server/live.mjs`、5分まとめる)
+- 同じ API で、ON AIR(onair-news-tv)の YouTube の局が今の生中継を探す `/api/live?channel=UC…` も配る(`server/live.mjs`。裏で10秒に1局ずつ巡回し、最後に読めた一覧を最大48時間返す)
 - 本番への反映: この README の「コードの反映について」を参照
 
 ## アーキテクチャ

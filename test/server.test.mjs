@@ -65,8 +65,12 @@ test('生中継の一覧を読み、断られたら前回分を返す', async ()
   assert.equal(calls, 1);
   assert.equal((await live('UC../x')).status, 400);
   assert.equal((await live(null)).status, 400);
-  time += 6 * 60e3; fail = true;
+  time += 16 * 60e3; fail = true;
   assert.equal((await live(id)).status, 200);
-  time += 25 * 3600e3;
+  time += 49 * 3600e3;
   assert.equal((await live(id)).status, 502);
+  const seen = [], ids = ['b', 'c'].map(x => 'UC' + x.repeat(22));
+  const tour = createLive({ now: () => time, fetchChannels: async () => ids, fetchList: async c => { seen.push(c); if (c === ids[0]) throw new Error('HTTP 503'); return []; } });
+  await tour.step(); await tour.step(); await tour.step();
+  assert.deepEqual(seen, ids, '断られた局も読めた局も、続けては問い合わせない');
 });
