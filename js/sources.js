@@ -207,9 +207,10 @@ const SOURCES = [
     "name": "FXStreet(Forex & Commodities)",
     "short": "FXStreet",
     "home": "https://www.fxstreet.com/",
-    "rss": "https://news.google.com/rss/search?q=site:fxstreet.com+when:2d&hl=en-US&gl=US&ceid=US:en",
+    "rss": "https://news.google.com/rss/search?q=site:fxstreet.com+when:1d&hl=en-US&gl=US&ceid=US:en",
     "lang": "EN",
-    "color": "#6ab04c"
+    "color": "#6ab04c",
+    "note": "FXStreet公式RSSはOracle Cloudからの取得をボット対策(403)で断るため、bloomberg-jpと同じくGoogleニュースの公開検索RSS(site:検索)から取得する。要約は付かず、記事へのリンクはGoogleニュース経由になる"
   },
   {
     "id": "wsj-markets",
