@@ -44,6 +44,12 @@ test('許可した画面だけが読め、壊れた要求でも止まらない',
   });
 });
 
+test('Google ニュース経由の FXStreet は、見出しの配信元名と要約を取り除く', () => {
+  const [item] = parseFeed('<item><title>Gold slips - FXStreet</title><link>https://news.google.com/x</link><description>&lt;a&gt;Gold slips&lt;/a&gt; FXStreet</description></item>', { id: 'fxstreet' });
+  assert.equal(item.title, 'Gold slips');
+  assert.equal(item.desc, '');
+});
+
 test('RSS の記事を読み取り、HTML を取り除く', () => {
   const [item] = parseFeed('<rss><item><title><![CDATA[<b>A &amp; B</b>]]></title><link>https://example.com/1</link><pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate></item></rss>', { id: 'x' });
   assert.deepEqual(item, { title: 'A & B', link: 'https://example.com/1', desc: '', pubDate: Date.UTC(2026, 11, 17) });

@@ -207,7 +207,7 @@ const SOURCES = [
     "name": "FXStreet(Forex & Commodities)",
     "short": "FXStreet",
     "home": "https://www.fxstreet.com/",
-    "rss": "https://www.fxstreet.com/rss/news",
+    "rss": "https://news.google.com/rss/search?q=site:fxstreet.com+when:2d&hl=en-US&gl=US&ceid=US:en",
     "lang": "EN",
     "color": "#6ab04c"
   },

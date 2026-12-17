@@ -91,7 +91,7 @@ def extract_desc(entry) -> str:
 # Google Newsのsite:検索RSS(bloomberg-jp)はdescriptionが「見出しへのリンク+配信元名」の
 # HTMLスニペットにすぎず、見出しの実質的な重複でしかないため要約として表示する意味がない。
 # 空にしておく(X系のitemがdescを持たないのと同じ考え方)。
-_DESC_BLANK_SOURCE_IDS = {"bloomberg-jp"}
+_DESC_BLANK_SOURCE_IDS = {"bloomberg-jp", "fxstreet"}
 
 
 def normalize_entry(entry, source: dict) -> dict:
@@ -165,6 +165,7 @@ def load_previous_items() -> dict[str, list[dict]]:
 # ソースごとに末尾の除去ルールを定義しておく。
 _TITLE_SUFFIX_STRIPPERS = {
     "toyokeizai": lambda title: title.split(" | ")[0].strip(),
+    "fxstreet": lambda title: title.removesuffix(" - FXStreet").strip(),
     "bloomberg-jp": lambda title: (
         title[: -len(" - Bloomberg.com")].strip() if title.endswith(" - Bloomberg.com") else title
     ),

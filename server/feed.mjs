@@ -10,9 +10,10 @@ export const USER_AGENT = 'realtime-economic-news/1.0 (RSS reader)';
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const X_SYNDICATION_URL = 'https://syndication.twitter.com/srv/timeline-profile/screen-name/';
 const X_MAX_AGE_MS = 48 * 60 * 60 * 1000;
-const DESC_BLANK_SOURCE_IDS = new Set(['bloomberg-jp']);
+const DESC_BLANK_SOURCE_IDS = new Set(['bloomberg-jp', 'fxstreet']);
 const TITLE_SUFFIX_STRIPPERS = {
   toyokeizai: title => title.split(' | ')[0].trim(),
+  fxstreet: title => title.replace(/ - FXStreet$/, '').trim(),
   'bloomberg-jp': title => title.endsWith(' - Bloomberg.com') ? title.slice(0, -' - Bloomberg.com'.length).trim() : title,
 };
 
