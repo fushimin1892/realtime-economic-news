@@ -1,9 +1,13 @@
-import SOURCES from '../scripts/sources.json';
+import { readFileSync } from 'node:fs';
+
+const SOURCES = JSON.parse(readFileSync(new URL('../scripts/sources.json', import.meta.url), 'utf8'));
 
 export const MAX_ITEMS_PER_SOURCE = 100;
 const DESC_MAX_LEN = 220;
 const FETCH_TIMEOUT_MS = 15000;
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+// ブラウザを装わず、ニュースを集めるプログラムだと名乗る。断る配信元は回避しない
+export const USER_AGENT = 'realtime-economic-news/1.0 (RSS reader)';
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const X_SYNDICATION_URL = 'https://syndication.twitter.com/srv/timeline-profile/screen-name/';
 const X_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const DESC_BLANK_SOURCE_IDS = new Set(['bloomberg-jp']);
@@ -108,14 +112,28 @@ function parseX(html, source) {
   return items.slice(0, MAX_ITEMS_PER_SOURCE);
 }
 
+// 配信元が異常に大きい応答を返しても、メモリを使い切らないようにする
+export async function readText(response) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw new Error('response too large');
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 async function download(url, accept) {
   const response = await fetch(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: accept },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    cf: { cacheTtl: 60, cacheEverything: true },
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.text();
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+  }
+  return readText(response);
 }
 
 export async function fetchSource(source) {
@@ -126,6 +144,8 @@ export async function fetchSource(source) {
       return parseFeed(await download(source.rss, 'application/rss+xml, application/xml, text/xml, */*'), source);
     } catch (error) {
       lastError = error;
+      // 断られたとき（4xx）は、続けてやり直さない
+      if (error.status >= 400 && error.status < 500) break;
     }
   }
   throw lastError;

@@ -1,0 +1,26 @@
+# 経済ニュースの API の入り口。/etc/caddy/sites/ に置く（本体の Caddyfile は stock-margin-ratio-checker にある）
+news.129-221-221-244.sslip.io {
+	encode gzip
+	header {
+		-Server
+		-Via
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=63072000"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	}
+	@api path /news.json /api/stock/*
+	handle @api {
+		reverse_proxy 127.0.0.1:3691
+	}
+	# 仮想マシンが取り込んだ版の確認用
+	handle /version {
+		root * /opt/news/app/.git/refs/heads
+		rewrite * /main
+		header Cache-Control no-store
+		file_server
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

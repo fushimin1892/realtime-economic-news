@@ -1,14 +1,10 @@
-name: Deploy redirect
+name: Deploy site
 
-# 本番は Cloudflare Pages(https://realtime-news-board.pages.dev/)。
-# GitHub Pages には本番へ転送するページだけを配信する。
+# 画面を GitHub Pages に配信する。ニュースの取得は Oracle Cloud の API(server/)が受け持つ。
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - github-pages-redirect/**
-      - .github/workflows/deploy-redirect.yml
 
 permissions:
   contents: read
@@ -16,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: deploy-redirect
+  group: deploy-pages
   cancel-in-progress: false
 
 jobs:
@@ -29,9 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - run: node --test test/server.test.mjs
+
+      - name: 画面のファイルだけを集める
+        run: |
+          mkdir _site
+          cp -r index.html privacy.html manifest.webmanifest sw.js robots.txt css js icons _site/
+
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: github-pages-redirect
+          path: _site
           retention-days: 1
 
       - id: deployment

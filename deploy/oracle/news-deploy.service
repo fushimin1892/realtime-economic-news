@@ -1,0 +1,7 @@
+[Unit]
+Description=News board: take the latest main from GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/news/news-deploy.sh

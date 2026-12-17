@@ -1,6 +1,6 @@
 'use strict';
 
-const WL_API_BASE = '/api/stock';
+const WL_API_BASE = API_BASE + '/api/stock';
 const WL_SEARCH_DEBOUNCE_MS = 350;
 const WL_SEARCH_MIN_LEN = 2;
 const WL_REFRESH_MS = 30 * 1000;

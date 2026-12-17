@@ -1,0 +1,31 @@
+[Unit]
+Description=News board API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=news
+Group=news
+WorkingDirectory=/opt/news/app
+ExecStart=/usr/local/bin/node /opt/news/app/server/server.mjs
+Environment=NODE_ENV=production
+Environment=PORT=3691
+Restart=always
+RestartSec=3
+MemoryMax=512M
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

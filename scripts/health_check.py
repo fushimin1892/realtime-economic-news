@@ -29,8 +29,8 @@ STATUS_JSON_PATH = REPO_ROOT / "status.json"
 CHECK_INTERVAL_MINUTES = 20  # この間隔未満なら外部APIへ再チェックしない
 REQUEST_TIMEOUT = 15
 
-# functions/api/stock/[kind].js の公開URL。テスト用に安定して存在する銘柄(Apple)を使う
-STOCK_PROXY_URL = "https://realtime-news-board.pages.dev/api/stock/quote?symbol=AAPL"
+# server/stock.mjs の公開URL。テスト用に安定して存在する銘柄(Apple)を使う
+STOCK_PROXY_URL = "https://news.129-221-221-244.sslip.io/api/stock/quote?symbol=AAPL"
 MYMEMORY_URL = "https://api.mymemory.translated.net/get?q=hello&langpair=en|ja"
 GOOGLE_TRANSLATE_URL = (
     "https://translate.googleapis.com/translate_a/single"

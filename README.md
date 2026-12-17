@@ -6,25 +6,24 @@ Financial Times、CNBC、NHK、Bloomberg、Investing.com、FXStreet などの投
 
 - 画面と表示処理: `index.html`、`css/`、`js/`
 - 配信元の定義: `scripts/sources.json`
-- ニュース配信 API: `functions/`
-- GitHub Pages からの転送: `github-pages-redirect/` と `.github/workflows/`
+- ニュースと株価の API: `server/`(配置は `deploy/oracle/`)
 - 本番への反映: この README の「コードの反映について」を参照
 
 ## アーキテクチャ
 
-本番は Cloudflare Pages です: https://realtime-news-board.pages.dev/
+本番は GitHub Pages です: https://fushimin1892.github.io/realtime-economic-news/
 
-1. ブラウザ側(`feed.js`)が `news.json` を1分おきにfetchして画面に反映する
-2. `functions/news.json.js`(Cloudflare Pages Functions)がリクエストに応じて `scripts/sources.json` の各ソースを取得し、60秒キャッシュして返す
-3. そのため定期実行の仕組みは不要で、サーバーの運用作業もありません
+1. 画面は GitHub Pages が配る。取得の処理は GitHub Pages では動かせないため、Oracle Cloud の仮想マシンで `server/server.mjs` を動かす
+2. ブラウザ側(`feed.js`)が API の `news.json` を1分おきにfetchして画面に反映する
+3. API はリクエストに応じて `scripts/sources.json` の各ソースを取得し、60秒(X は10分)まとめて返す。失敗した配信元は前回の記事(最大4日)を返し、断られた(4xx)配信元には15分問い合わせない
 
-GitHub Pages(https://fushimin1892.github.io/realtime-economic-news/)には、本番へ転送するページ(`github-pages-redirect/`)だけを配信します。
+2026-12-17 に Cloudflare Pages から移しました。FXStreet は Oracle Cloud からの取得を断っている(403)ため、記事が出ません。日本経済新聞の X は回数制限(429)で取れないことがあります。ブラウザを装うなどの回避はしません。
 
 ### コードの反映について
 
-**Cloudflare Pages はこのリポジトリの更新を自動では反映していません**(2026-11-05 時点で旧構成のまま稼働)。コードを変更したら、Cloudflare 側へのデプロイが別途必要です。
+main に push すると、画面は GitHub Actions(`deploy-pages.yml`)が、API は仮想マシンが10分以内に自動で反映します。`deploy/oracle/` を変えたときだけ、仮想マシンで `install.sh` を実行してください。
 
-`scripts/fetch_news.py` は、`sources.json` から `js/sources.js` を再生成するときや、手元で `news.json` を作って試すときに使います。`scripts/health_check.py` は定期実行を前提とした死活監視で、現在は自動では動きません。
+`scripts/fetch_news.py` は、`sources.json` から `js/sources.js` を再生成するときに使います。`scripts/health_check.py` は定期実行を前提とした死活監視で、現在は自動では動きません。
 
 ## ファイル構成
 
@@ -35,7 +34,8 @@ index.html / privacy.html          ページ本体(index.htmlの<head>にCSP設�
 manifest.webmanifest / sw.js       PWA対応(ホーム画面追加・オフライン表示)
 robots.txt                         検索エンジン向け設定
 scripts/sources.json               配信元定義の正本(手編集する)
-news.json / status.json            デプロイ時に生成する静的JSON(リポジトリには含めない)
+server/                             ニュースの取得と株価の中継をする API(Node.js のみ)
+deploy/oracle/                      API を仮想マシンに置くための設定
 css/                                画面デザイン
   style.css / privacy.css
 js/                                 フロントエンドのロジック・データ(sw.jsのみ例外でルート直下。
@@ -51,7 +51,7 @@ js/                                 フロントエンドのロジック・デ�
                                      データ: 各絞り込み・判定用の単語リストと市場の開場時間
   utils.js                          共通ヘルパー関数(stripHtml・isSafeUrl・buildKeywordRe等)
   theme.js                          ダーク/ライトモード切り替え
-  feed.js                           静的news.jsonの取得・キャッシュ・更新ステータス表示
+  feed.js                           APIのnews.jsonの取得・キャッシュ・更新ステータス表示
   translate.js                      英語記事の自動日本語翻訳
   topic-filter.js / genre-filter.js / sentiment.js
                                      トピック絞り込み・ジャンル絞込・簡易センチメント判定ロジック
@@ -59,17 +59,16 @@ js/                                 フロントエンドのロジック・デ�
   ticker.js / sessions.js / calendar.js
                                      TradingView相場ティッカー・世界の取引セッション・経済指標カレンダー
   watchlist.js                      Yahoo Finance銘柄検索・株価現在値カード・ピン留めミニウォッチ
-                                     リスト(functions/api/stock/ を通して取得)
+                                     リスト(API の /api/stock/ を通して取得)
   health.js                         status.jsonを読み、異常時にヘッダー下へ警告バナーを表示する
 icons/                              PWAアイコン各種
-functions/api/stock/[kind].js       株価・銘柄検索をYahoo Financeから中継するCloudflare Pages Functions
+js/config.js                        API の URL
 scripts/fetch_news.py               RSS取得本体(Python)。sources.json→js/sources.jsの再生成、
                                      全ソースの並列fetch、news.jsonの書き出しを行う
 scripts/health_check.py             株価プロキシ・翻訳APIの死活監視(Python)。status.jsonの書き出しと、
                                      異常検知時のGitHub Issue自動作成/復旧時クローズを行う
 scripts/requirements.txt            上記スクリプトの依存パッケージ(requests, feedparser)
-.github/workflows/fetch-news.yml    上記2スクリプトを実行するGitHub Actions定義
-                                     (トリガーは外部cronからのworkflow_dispatchのみ)
+.github/workflows/deploy-pages.yml  画面を GitHub Pages に配信する
 ```
 
 ## 対応ニュースソース(約34)
@@ -90,13 +89,13 @@ scripts/requirements.txt            上記スクリプトの依存パッケー�
 
 ## 主な機能
 
-- **横断収集**: 上記ソースを5分おきにGitHub Actionsが再取得し、ブラウザ側も1分おきにその結果(`news.json`)を再取得。過去4日以内に公開された記事を自動表示(ソースによっては`sources.json`の`maxAgeMs`で個別に上限を短縮)
+- **横断収集**: API が上記ソースを取得し、ブラウザ側が1分おきにその結果(`news.json`)を再取得。過去4日以内に公開された記事を自動表示(ソースによっては`sources.json`の`maxAgeMs`で個別に上限を短縮)
 - **英語記事の日本語表示**: MyMemory(利用不可時はGoogle翻訳)による自動翻訳。原文見出しもあわせて確認可能
 - **関心トピックで絞り込み**: 投資・金融・政治・戦争/地政学関連のキーワードをワンクリックでON/OFF切替(既定はON)
 - **簡易センチメント表示**: 見出し・要約内の頻出語から上向き/下向きの傾向を▲/▼で表示
 - **記事管理**: NEWバッジ、配信元フィルターチップ、キーワード検索、ジャンル絞込プルダウン(株価・為替・AI/半導体・戦争など、キーワード検索欄の隣に配置。他の絞り込みと併用可能なAND条件)
-- **マーケット情報の併記**: TradingViewティッカーで為替・主要株価指数を、記事一覧左の株価現在値カードで企業名検索(Yahoo Finance、Cloudflare Pages Functions経由。日本語企業名にも対応、初期表示はApple、30秒ごとに自動更新)から現在値・前日比・当日値幅・52週高値安値・出来高を、記事一覧右の経済指標カレンダーで雇用統計・CPI・政策金利など重要指標の発表予定(重要度フィルター付き)を同一画面に表示。株価現在値カードは気になる銘柄を☆ボタンでピン留めでき、最大10件までミニウォッチリストとしてコンパクトな一覧表示・ワンクリック切替が可能(ピン留め内容はlocalStorageに保存)。株価現在値カード・カレンダーともに折りたたみ対応。ページ全体を`scale.js`で拡大縮小表示しているため、画面幅に関わらず「株価パネル左・記事一覧中央・カレンダー右」の3カラム配置が常に維持される
-- **サーバー死活監視**: `news.json`の生成時刻が15分以上更新されなければステータス表示が金色に変わり、外部cron停止を画面上で検知できる
+- **マーケット情報の併記**: TradingViewティッカーで為替・主要株価指数を、記事一覧左の株価現在値カードで企業名検索(Yahoo Finance、API 経由。日本語企業名にも対応、初期表示はApple、30秒ごとに自動更新)から現在値・前日比・当日値幅・52週高値安値・出来高を、記事一覧右の経済指標カレンダーで雇用統計・CPI・政策金利など重要指標の発表予定(重要度フィルター付き)を同一画面に表示。株価現在値カードは気になる銘柄を☆ボタンでピン留めでき、最大10件までミニウォッチリストとしてコンパクトな一覧表示・ワンクリック切替が可能(ピン留め内容はlocalStorageに保存)。株価現在値カード・カレンダーともに折りたたみ対応。ページ全体を`scale.js`で拡大縮小表示しているため、画面幅に関わらず「株価パネル左・記事一覧中央・カレンダー右」の3カラム配置が常に維持される
+- **サーバー死活監視**: `news.json`の生成時刻が15分以上更新されなければステータス表示が金色に変わり、API の停止を画面上で検知できる
 - **PWA対応**: ホーム画面への追加、Service Workerによるオフライン時のキャッシュ表示に対応
 - **セキュリティ**: 厳格なContent-Security-Policyを設定(インラインscript不許可)。表示データはRSS由来・翻訳結果を含めすべて`textContent`経由で描画しHTML解釈させないことでXSSを防止
 
@@ -172,17 +171,16 @@ scripts/requirements.txt            上記スクリプトの依存パッケー�
 
 GitHub Pagesなどのhttp(s)ホスティングに配置して公開してください。インストールやビルドは不要です(GitHub Actions側にPython実行環境が必要ですが、GitHub Actionsが自動的に用意するため利用者側の準備は不要です)。
 
-手元で試すときは、先に `python scripts/fetch_news.py` を実行して `news.json` を作ってください。
+手元で試すときは、リポジトリのルートを静的サーバーで配信し、`http://localhost` で開いてください(API は本番のものを使います)。テストは `node --test test/server.test.mjs` です。
 
 注意: `index.html` を `file://` で直接開いた場合、`news.json` のfetchがブラウザのローカルファイル制限で失敗するため、ライブ更新は動作しません(キャッシュが無い初回訪問では記事0件表示になります)。動作確認・開発時はローカルHTTPサーバー経由で開いてください。
 
 ### 株価現在値カードの仕組み
 
 記事一覧左のパネル(銘柄検索・現在値表示)はYahoo Financeのデータを使っています。ブラウザから
-`query1.finance.yahoo.com` を直接呼ぶとCORSでブロックされるため、同じサイトの
-`/api/stock/quote` と `/api/stock/search`(`functions/api/stock/[kind].js`)が中継します。
+`query1.finance.yahoo.com` を直接呼ぶとCORSでブロックされるため、API の
+`/api/stock/quote` と `/api/stock/search`(`server/stock.mjs`)が中継します。
 結果は30秒キャッシュし、銘柄コードと検索語の形式を検証して、任意のURLは中継しません。
-サイトと一緒にデプロイされるので、別の設定は不要です。
 
 ## 免責事項
 

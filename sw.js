@@ -1,7 +1,9 @@
 'use strict';
 
-const CACHE_VERSION = 'v3';
-const CACHE_NAME = `news-board-${CACHE_VERSION}`;
+const CACHE_VERSION = 'v4';
+const CACHE_PREFIX = 'news-board-';
+const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+const NEWS_URL = 'https://news.129-221-221-244.sslip.io/news.json';
 
 const CORE_ASSETS = [
   './',
@@ -14,6 +16,7 @@ const CORE_ASSETS = [
   './js/sentiment-keywords.js',
   './js/genre-keywords.js',
   './js/market-sessions.js',
+  './js/config.js',
   './js/utils.js',
   './js/theme.js',
   './js/feed.js',
@@ -28,8 +31,7 @@ const CORE_ASSETS = [
   './js/watchlist.js',
   './js/health.js',
   './js/main.js',
-  './news.json',
-  './status.json',
+  NEWS_URL,
   './privacy.html',
   './css/privacy.css',
   './robots.txt',
@@ -63,7 +65,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
+        // github.io には別のサイトの保存分もあるので、自分の古い分だけ消す
+        keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -71,9 +74,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if(event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if(url.pathname.startsWith('/api/stock/')) return;
   const cacheKey = cacheKeyFor(event.request.url);
+  if(event.request.method !== 'GET' || (url.origin !== self.location.origin && cacheKey !== NEWS_URL)) return;
   event.respondWith(
     fetch(event.request)
       .then(response => {

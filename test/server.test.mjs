@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from '../server/server.mjs';
+import { createNews } from '../server/news.mjs';
+import { parseFeed } from '../server/feed.mjs';
+
+async function withServer(options, run) {
+  const server = createServer(options);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  try { await run(`http://127.0.0.1:${server.address().port}`); } finally { server.close(); }
+}
+
+test('同時に来ても配信元への問い合わせは 1 回で、失敗したら前回分を返す', async () => {
+  let time = 1e12, calls = 0, fail = null;
+  const news = createNews({
+    sources: [{ id: 'a' }], now: () => time,
+    load: async () => { calls++; if (fail) throw fail; return [{ title: 't' + calls }]; },
+  });
+  const [x, y] = await Promise.all([news(), news()]);
+  assert.equal(x, y);
+  assert.equal(calls, 1);
+  time += 61e3; fail = new Error('timeout');
+  assert.equal(JSON.parse(await news()).items.a[0].title, 't1');
+  time += 61e3; fail = Object.assign(new Error('HTTP 429'), { status: 429 });
+  await news();
+  assert.equal(calls, 3);
+  time += 61e3;
+  await news();
+  assert.equal(calls, 3, '断られた直後は問い合わせない');
+  time += 5 * 24 * 3600e3;
+  assert.deepEqual(JSON.parse(await news()).items, {}, '4 日より古い記事は返さない');
+});
+
+test('許可した画面だけが読め、壊れた要求でも止まらない', async () => {
+  await withServer({ news: async () => '{}' }, async base => {
+    const get = (path, origin) => fetch(base + path, { headers: origin ? { Origin: origin } : {} });
+    assert.equal((await get('/news.json', 'https://fushimin1892.github.io')).headers.get('access-control-allow-origin'), 'https://fushimin1892.github.io');
+    assert.equal((await get('/news.json', 'https://example.com')).headers.get('access-control-allow-origin'), null);
+    for (const [path, status] of [['//', 404], ['/server.mjs', 404], ['/api/stock/other', 404], ['/api/stock/quote?symbol=../x', 400], ['/api/stock/search?q=', 400], ['/api/stock/quote?symbol=' + 'A'.repeat(16), 400]]) {
+      assert.equal((await get(path)).status, status, path);
+    }
+    assert.equal((await fetch(base + '/news.json', { method: 'POST' })).status, 405);
+    assert.equal((await get('/health')).status, 200);
+  });
+});
+
+test('RSS の記事を読み取り、HTML を取り除く', () => {
+  const [item] = parseFeed('<rss><item><title><![CDATA[<b>A &amp; B</b>]]></title><link>https://example.com/1</link><pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate></item></rss>', { id: 'x' });
+  assert.deepEqual(item, { title: 'A & B', link: 'https://example.com/1', desc: '', pubDate: Date.UTC(2026, 11, 17) });
+});
