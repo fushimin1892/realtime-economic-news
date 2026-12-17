@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../server/server.mjs';
 import { createNews } from '../server/news.mjs';
+import { createLive, parseLive } from '../server/live.mjs';
 import { parseFeed } from '../server/feed.mjs';
 
 async function withServer(options, run) {
@@ -53,4 +54,19 @@ test('Google ニュース経由の FXStreet は、見出しの配信元名と要
 test('RSS の記事を読み取り、HTML を取り除く', () => {
   const [item] = parseFeed('<rss><item><title><![CDATA[<b>A &amp; B</b>]]></title><link>https://example.com/1</link><pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate></item></rss>', { id: 'x' });
   assert.deepEqual(item, { title: 'A & B', link: 'https://example.com/1', desc: '', pubDate: Date.UTC(2026, 11, 17) });
+});
+
+test('生中継の一覧を読み、断られたら前回分を返す', async () => {
+  assert.deepEqual(parseLive('<feed><title>x</title><entry><yt:videoId>90Tg6Gc3k5U</yt:videoId><title>A &amp; B</title></entry></feed>'), [{ id: '90Tg6Gc3k5U', title: 'A & B' }]);
+  let time = 1e12, calls = 0, fail = false;
+  const live = createLive({ now: () => time, fetchList: async () => { calls++; if (fail) throw new Error('HTTP 503'); return [{ id: '90Tg6Gc3k5U', title: 't' }]; } });
+  const id = 'UC' + 'a'.repeat(22);
+  await Promise.all([live(id), live(id)]);
+  assert.equal(calls, 1);
+  assert.equal((await live('UC../x')).status, 400);
+  assert.equal((await live(null)).status, 400);
+  time += 6 * 60e3; fail = true;
+  assert.equal((await live(id)).status, 200);
+  time += 25 * 3600e3;
+  assert.equal((await live(id)).status, 502);
 });

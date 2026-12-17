@@ -4,10 +4,11 @@ import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { createNews } from './news.mjs';
 import { stock } from './stock.mjs';
+import { createLive } from './live.mjs';
 
 const ALLOWED_ORIGIN = /^(https:\/\/fushimin1892\.github\.io|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 
-export function createServer({ news = createNews(), quote = stock } = {}) {
+export function createServer({ news = createNews(), quote = stock, live = createLive() } = {}) {
   return http.createServer(async (req, res) => {
     const send = (status, body, seconds = 0) => {
       res.writeHead(status, {
@@ -24,6 +25,10 @@ export function createServer({ news = createNews(), quote = stock } = {}) {
       const url = new URL('http://localhost' + req.url);
       if (url.pathname === '/health') return send(200, '{"ok":true}');
       if (url.pathname === '/news.json') return send(200, await news(), 30);
+      if (url.pathname === '/api/live') {
+        const { status, body, seconds } = await live(url.searchParams.get('channel'));
+        return send(status, body, seconds);
+      }
       const kind = url.pathname.match(/^\/api\/stock\/([a-z]+)$/)?.[1];
       if (!kind) return send(404, '{"error":"not found"}');
       const result = await quote(kind, url.searchParams);

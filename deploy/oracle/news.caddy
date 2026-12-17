@@ -9,7 +9,7 @@ news.129-221-221-244.sslip.io {
 		Strict-Transport-Security "max-age=63072000"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 	}
-	@api path /news.json /api/stock/*
+	@api path /news.json /api/stock/* /api/live
 	handle @api {
 		reverse_proxy 127.0.0.1:3691
 	}
