@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../server/server.mjs';
 import { createNews } from '../server/news.mjs';
-import { createLive, parseLive } from '../server/live.mjs';
+import { createLive, parseLive, parseNow } from '../server/live.mjs';
 import { parseFeed } from '../server/feed.mjs';
 
 async function withServer(options, run) {
@@ -59,7 +59,7 @@ test('RSS の記事を読み取り、HTML を取り除く', () => {
 test('生中継の一覧を読み、断られたら前回分を返す', async () => {
   assert.deepEqual(parseLive('<feed><title>x</title><entry><yt:videoId>90Tg6Gc3k5U</yt:videoId><title>A &amp; B</title></entry></feed>'), [{ id: '90Tg6Gc3k5U', title: 'A & B' }]);
   let time = 1e12, calls = 0, fail = false;
-  const live = createLive({ now: () => time, fetchList: async () => { calls++; if (fail) throw new Error('HTTP 503'); return [{ id: '90Tg6Gc3k5U', title: 't' }]; } });
+  const live = createLive({ now: () => time, fetchNow: async () => null, fetchList: async () => { calls++; if (fail) throw new Error('HTTP 503'); return [{ id: '90Tg6Gc3k5U', title: 't' }]; } });
   const id = 'UC' + 'a'.repeat(22);
   await Promise.all([live(id), live(id)]);
   assert.equal(calls, 1);
@@ -70,7 +70,23 @@ test('生中継の一覧を読み、断られたら前回分を返す', async ()
   time += 49 * 3600e3;
   assert.equal((await live(id)).status, 502);
   const seen = [], ids = ['b', 'c'].map(x => 'UC' + x.repeat(22));
-  const tour = createLive({ now: () => time, fetchChannels: async () => ids, fetchList: async c => { seen.push(c); if (c === ids[0]) throw new Error('HTTP 503'); return []; } });
+  const tour = createLive({ now: () => time, fetchNow: async () => null, fetchChannels: async () => ids, fetchList: async c => { seen.push(c); if (c === ids[0]) throw new Error('HTTP 503'); return []; } });
   await tour.step(); await tour.step(); await tour.step();
   assert.deepEqual(seen, ids, '断られた局も読めた局も、続けては問い合わせない');
+});
+
+test('/live ページから今の生中継を読み、一覧の先頭に置く', async () => {
+  const page = (live) => '{"videoPrimaryInfoRenderer":{"title":{"runs":[{"text":"Watch \\u0026 \\"live\\""}]},"viewCount":{"videoViewCountRenderer":{"isLive":' + live + '}}},"updatedMetadataEndpoint":{"videoId":"53SxFKpbKDE","initialDelayMs":5000}';
+  assert.deepEqual(parseNow(page('true')), { id: '53SxFKpbKDE', title: 'Watch & "live"', live: true });
+  assert.equal(parseNow(page('false')), null, '放送中でなければ使わない');
+  assert.equal(parseNow('<html>sign in</html>'), null);
+  let nowCalls = 0;
+  const live = createLive({ fetchList: async () => [{ id: 'aaaaaaaaaaa', title: 'old' }, { id: '53SxFKpbKDE', title: 'dup' }], fetchNow: async () => { nowCalls++; return { id: '53SxFKpbKDE', title: 'now', live: true }; } });
+  const id = 'UC' + 'd'.repeat(22);
+  const { body } = await live(id);
+  assert.deepEqual(JSON.parse(body).videos.map(v => v.id), ['53SxFKpbKDE', 'aaaaaaaaaaa']);
+  await live(id);
+  assert.equal(nowCalls, 1, '/live ページは10分に1回まで');
+  const down = createLive({ fetchList: async () => { throw new Error('HTTP 503'); }, fetchNow: async () => ({ id: '53SxFKpbKDE', title: 'now', live: true }) });
+  assert.equal((await down(id)).status, 200, 'フィードが落ちていても今の生中継は返す');
 });
