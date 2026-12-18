@@ -24,6 +24,8 @@ export function parseNow(html) {
   const id = html.match(MARK)?.[1];
   const info = html.match(/"videoPrimaryInfoRenderer":\{"title":\{"runs":\[\{"text":("(?:[^"\\]|\\.)*")[\s\S]{0,800}?"isLive":(true|false)/);
   if (!id || info?.[2] !== 'true') return null;
+  // 放送予定（待機所）も isLive が true になるので除く。どちらの印も止めて読む所より前にある
+  if (/"isUpcoming":true|"scheduledStartTime":"\d+"/.test(html)) return null;
   let title = '';
   try { title = JSON.parse(info[1]); } catch { /* 題名が読めなくても番号は使える */ }
   return { id, title, live: true };

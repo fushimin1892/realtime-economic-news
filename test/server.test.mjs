@@ -79,6 +79,7 @@ test('/live ページから今の生中継を読み、一覧の先頭に置く',
   const page = (live) => '{"videoPrimaryInfoRenderer":{"title":{"runs":[{"text":"Watch \\u0026 \\"live\\""}]},"viewCount":{"videoViewCountRenderer":{"isLive":' + live + '}}},"updatedMetadataEndpoint":{"videoId":"53SxFKpbKDE","initialDelayMs":5000}';
   assert.deepEqual(parseNow(page('true')), { id: '53SxFKpbKDE', title: 'Watch & "live"', live: true });
   assert.equal(parseNow(page('false')), null, '放送中でなければ使わない');
+  assert.equal(parseNow('"scheduledStartTime":"1797564600","isUpcoming":true,' + page('true')), null, '放送予定は使わない');
   assert.equal(parseNow('<html>sign in</html>'), null);
   let nowCalls = 0;
   const live = createLive({ fetchList: async () => [{ id: 'aaaaaaaaaaa', title: 'old' }, { id: '53SxFKpbKDE', title: 'dup' }], fetchNow: async () => { nowCalls++; return { id: '53SxFKpbKDE', title: 'now', live: true }; } });
