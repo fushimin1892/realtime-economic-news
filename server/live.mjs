@@ -15,7 +15,7 @@ const CACHE_MAX = 300;
 const CHANNEL = /^UC[\w-]{22}$/;
 const NOW_MS = 10 * 60 * 1000;
 const NOW_RETRY_MS = 2 * 60 * 1000;
-const NOW_WAIT_MS = 7000;
+const NOW_WAIT_MS = 5000; // 画面は 12 秒待つので、それより十分短く
 const PAGE_MAX = 3 * 1024 * 1024;
 const MARK = /"updatedMetadataEndpoint":\{"videoId":"([\w-]{11})"/;
 
@@ -134,7 +134,7 @@ export function createLive({ fetchList = loadList, fetchNow = loadNow, fetchChan
     const pending = refresh(channel);
     const onAir = refreshNow(channel);
     const wait = ms => new Promise(r => setTimeout(r, ms).unref?.());
-    await Promise.race([Promise.all([usable() ? null : pending, onAir.pending]), wait(NOW_WAIT_MS + 1000)]);
+    await Promise.race([Promise.all([usable() ? null : pending, onAir.pending]), wait(NOW_WAIT_MS + 500)]);
     const found = onAir.value;
     if (!usable() && !found) return { status: 502, body: '{"error":"upstream unavailable"}' };
     const videos = [...(found ? [found] : []), ...(usable() ? entry.videos : []).filter(v => v.id !== found?.id)];
